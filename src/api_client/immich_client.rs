@@ -286,8 +286,9 @@ mod tests {
     use super::dto::*;
     use super::*;
     use crate::{
-        http::{MockHttpResponse, StatusCode, Url},
-        test_helpers::{new_json_response, MockHttpClient},
+        cli::SourceSize,
+        http::{Bytes, MockHttpResponse, StatusCode, Url},
+        test_helpers::{new_json_response, new_ok_response, MockHttpClient},
     };
 
     #[test]
@@ -385,6 +386,38 @@ mod tests {
     }
 
     #[test]
+    fn sort_assets_taken_time_orders_ascending_by_local_date_time() {
+        let mut assets = vec![
+            asset("c", "2025-01-03T00:00:00Z", "c"),
+            asset("a", "2025-01-01T00:00:00Z", "a"),
+            asset("b", "2025-01-02T00:00:00Z", "b"),
+        ];
+
+        ImmichApiClient::<MockHttpClient>::sort_assets(&mut assets, SortBy::TakenTime);
+
+        assert_eq!(
+            assets.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(),
+            vec!["a", "b", "c"]
+        );
+    }
+
+    #[test]
+    fn sort_assets_file_name_orders_ascending_by_original_file_name() {
+        let mut assets = vec![
+            asset("c", "2025-01-01T00:00:00Z", "c"),
+            asset("a", "2025-01-01T00:00:00Z", "a"),
+            asset("b", "2025-01-01T00:00:00Z", "b"),
+        ];
+
+        ImmichApiClient::<MockHttpClient>::sort_assets(&mut assets, SortBy::FileName);
+
+        assert_eq!(
+            assets.iter().map(|a| a.original_file_name.as_str()).collect::<Vec<_>>(),
+            vec!["a.jpg", "b.jpg", "c.jpg"]
+        );
+    }
+
+    #[test]
     fn immich_v2xx_and_greater_than_v301_is_supported() {
         assert!(
             GetServerVersionResponseDto {
@@ -432,28 +465,6 @@ mod tests {
         const EXPECTED_API_URL: &str = "https://test.immich.addr/api/search/metadata";
         const ALBUM_ID: &str = "fake-album-id";
 
-        fn asset(id: &str) -> AssetResponseDto {
-            AssetResponseDto {
-                id: id.to_string(),
-                original_file_name: format!("{id}.jpg"),
-                local_date_time: "2025-01-01T00:00:00Z".parse().unwrap(),
-                thumbhash: format!("{id}-thumb"),
-            }
-        }
-
-        fn page_response(items: Vec<AssetResponseDto>, next_page: Option<u32>) -> MockHttpResponse {
-            let mut response = MockHttpResponse::new();
-            response.expect_status().return_const(StatusCode::OK);
-            response
-                .expect_json::<SearchAssetsResponseDto>()
-                .return_once(move || {
-                    Ok(SearchAssetsResponseDto {
-                        assets: SearchAssetResponseDto { items, next_page },
-                    })
-                });
-            response
-        }
-
         let mut client_mock = MockHttpClient::new();
         // First page announces a second page -> client must request it.
         client_mock
@@ -465,7 +476,15 @@ mod tests {
                     && json["page"] == 1
             })
             .times(1)
-            .return_once(|_, _, _| Ok(page_response(vec![asset("a"), asset("b")], Some(2))));
+            .return_once(|_, _, _| {
+                Ok(page_response(
+                    vec![
+                        asset("a", "2025-01-01T00:00:00Z", "a-thumb"),
+                        asset("b", "2025-01-01T00:00:00Z", "b-thumb"),
+                    ],
+                    Some(2),
+                ))
+            });
         // Second page is the last one -> client must stop.
         client_mock
             .expect_post_json()
@@ -476,7 +495,7 @@ mod tests {
                     && json["page"] == 2
             })
             .times(1)
-            .return_once(|_, _, _| Ok(page_response(vec![asset("c")], None)));
+            .return_once(|_, _, _| Ok(page_response(vec![asset("c", "2025-01-01T00:00:00Z", "c-thumb")], None)));
 
         let client = ImmichApiClient::build(&client_mock, &Url::parse(SHARE_LINK).unwrap())
             .unwrap()
@@ -491,4 +510,123 @@ mod tests {
         client_mock.checkpoint();
     }
 
+    #[test]
+    fn get_photo_metadata_v2_fetches_assets_from_albums_endpoint() {
+        const SHARE_LINK: &str = "http://test.immich.addr:2283/share/fake-Sharing-Id";
+        const ALBUM_ID: &str = "fake-album-id";
+        let mut http_client = MockHttpClient::new();
+        http_client
+            .expect_get()
+            .withf(|url, query| {
+                url == "http://test.immich.addr:2283/api/albums/fake-album-id"
+                    && *query == [("key", "fake-Sharing-Id")]
+            })
+            .return_once(|_, _| {
+                Ok(new_json_response(GetAlbumInfoResponseDto {
+                    assets: vec![
+                        asset("a", "2025-01-01T00:00:00Z", "a-thumb"),
+                        asset("b", "2025-01-01T00:00:00Z", "b-thumb"),
+                    ],
+                }))
+            });
+
+        let client = ImmichApiClient::build(&http_client, &Url::parse(SHARE_LINK).unwrap())
+            .unwrap()
+            .with_password(&None);
+
+        let assets = client.get_photo_metadata_v2(ALBUM_ID).unwrap();
+
+        assert_eq!(assets.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
+        http_client.checkpoint();
+    }
+
+    #[test]
+    fn get_exif_fetches_asset_info_by_id() {
+        const SHARE_LINK: &str = "http://test.immich.addr:2283/share/fake-Sharing-Id";
+        const PHOTO_ID: &str = "fake-asset-id";
+        let mut http_client = MockHttpClient::new();
+        http_client
+            .expect_get()
+            .withf(|url, query| {
+                url == "http://test.immich.addr:2283/api/assets/fake-asset-id"
+                    && *query == [("key", "fake-Sharing-Id")]
+            })
+            .return_once(|_, _| {
+                Ok(new_json_response(GetAssetInfoResponseDto {
+                    local_date_time: "2025-01-01T00:00:00Z".parse().unwrap(),
+                    exif_info: ExifResponseDto {
+                        city: Some("Copenhagen".to_string()),
+                        country: Some("Denmark".to_string()),
+                    },
+                }))
+            });
+
+        let client = ImmichApiClient::build(&http_client, &Url::parse(SHARE_LINK).unwrap())
+            .unwrap()
+            .with_password(&None);
+        let photo = asset(PHOTO_ID, "2025-01-01T00:00:00Z", &format!("{PHOTO_ID}-thumb"));
+
+        let (date, location) = {
+            let metadata = client.get_exif(&photo).unwrap();
+            (metadata.date(), metadata.location())
+        };
+
+        assert_eq!(date, "2025-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap());
+        assert_eq!(location.area, Some("Copenhagen".to_string()));
+        http_client.checkpoint();
+    }
+
+    #[test]
+    fn get_photo_bytes_fetches_preview_thumbnail() {
+        const SHARE_LINK: &str = "http://test.immich.addr:2283/share/fake-Sharing-Id";
+        const PHOTO_ID: &str = "fake-asset-id";
+        const THUMBHASH: &str = "fake-thumbhash";
+        let mut http_client = MockHttpClient::new();
+        http_client
+            .expect_get()
+            .withf(|url, query| {
+                url == "http://test.immich.addr:2283/api/assets/fake-asset-id/thumbnail"
+                    && *query
+                        == [("key", "fake-Sharing-Id"), ("size", "preview"), ("c", THUMBHASH)]
+            })
+            .return_once(|_, _| {
+                let mut response = new_ok_response();
+                response
+                    .expect_bytes()
+                    .return_once(|| Ok(Bytes::from_static(b"fake-photo-bytes")));
+                Ok(response)
+            });
+
+        let client = ImmichApiClient::build(&http_client, &Url::parse(SHARE_LINK).unwrap())
+            .unwrap()
+            .with_password(&None);
+        let photo = asset(PHOTO_ID, "2025-01-01T00:00:00Z", THUMBHASH);
+
+        let bytes = client.get_photo_bytes(&photo, SourceSize::L).unwrap();
+
+        assert_eq!(bytes, Bytes::from_static(b"fake-photo-bytes"));
+        http_client.checkpoint();
+    }
+
+    fn asset(id: &str, local_date_time: &str, thumbhash: &str) -> AssetResponseDto {
+        AssetResponseDto {
+            id: id.to_string(),
+            original_file_name: format!("{id}.jpg"),
+            local_date_time: local_date_time.parse().unwrap(),
+            thumbhash: thumbhash.to_string(),
+        }
+    }
+
+    fn page_response(items: Vec<AssetResponseDto>, next_page: Option<u32>) -> MockHttpResponse {
+        let mut response = MockHttpResponse::new();
+        response.expect_status().return_const(StatusCode::OK);
+        response
+            .expect_json::<SearchAssetsResponseDto>()
+            .return_once(move || {
+                Ok(SearchAssetsResponseDto {
+                    assets: SearchAssetResponseDto { items, next_page },
+                })
+            });
+        response
+    }
 }
