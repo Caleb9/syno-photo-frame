@@ -224,7 +224,7 @@ pub fn create_canvas(video: &VideoSubsystem, (w, h): (u32, u32)) -> Result<Canva
     video.sdl().mouse().show_cursor(false);
     let mut canvas = window.into_canvas().present_vsync().build()?;
     /* Transition effects draw semi-transparent box on canvas */
-    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_blend_mode(BlendMode::BLEND);
     Ok(canvas)
 }
 
@@ -234,7 +234,7 @@ fn create_texture(
     (w, h): (u32, u32),
 ) -> Result<Texture<'_>> {
     let mut texture = texture_creator.create_texture_static(PixelFormatEnum::RGB24, w, h)?;
-    texture.set_blend_mode(BlendMode::Blend);
+    texture.set_blend_mode(BlendMode::BLEND);
     Ok(texture)
 }
 
