@@ -23,7 +23,7 @@ pub trait Metadata {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Location {
     pub area: Option<String>,
     pub country: Option<String>,
@@ -75,7 +75,6 @@ impl FromEnv<Locale> for Locale {
 mod tests {
     use super::*;
     use crate::env::MockEnv;
-    use syno_api::foto::browse::item::dto::{Additional, Address};
 
     #[test]
     fn locale_from_env_lc_all_has_highest_priority() {
@@ -184,10 +183,10 @@ mod tests {
 
     #[test]
     fn metadata_try_format_as_localized_string_formats_date_according_to_locale() {
-        let photo = &syno_api::foto::browse::item::dto::Item {
-            time: 1760788393,
-            ..Default::default()
-        };
+        let photo = FakePhoto::new(
+            DateTime::from_timestamp(1760788393, 0).unwrap(),
+            Location::default(),
+        );
 
         let result_pl = photo.try_format_as_localized_string(Locale::pl_PL, "%x");
         let result_gb = photo.try_format_as_localized_string(Locale::en_GB, "%x");
@@ -198,16 +197,10 @@ mod tests {
 
     #[test]
     fn metadata_try_format_as_localized_string_contains_country() {
-        let photo = &syno_api::foto::browse::item::dto::Item {
-            additional: Some(Additional {
-                address: Some(Address {
-                    country: "Denmark".to_string(),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let photo = FakePhoto::new(
+            DateTime::UNIX_EPOCH,
+            Location::new(None, Some("Denmark".to_string())),
+        );
 
         let result = photo.try_format_as_localized_string(Locale::en_GB, "%x");
 
@@ -216,16 +209,10 @@ mod tests {
 
     #[test]
     fn metadata_try_format_as_localized_string_contains_area() {
-        let photo = &syno_api::foto::browse::item::dto::Item {
-            additional: Some(Additional {
-                address: Some(Address {
-                    city: "Copenhagen".to_string(),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let photo = FakePhoto::new(
+            DateTime::UNIX_EPOCH,
+            Location::new(Some("Copenhagen".to_string()), None),
+        );
 
         let result = photo.try_format_as_localized_string(Locale::en_GB, "%x");
 
@@ -234,20 +221,35 @@ mod tests {
 
     #[test]
     fn metadata_try_format_as_localized_string_contains_area_and_country() {
-        let photo = &syno_api::foto::browse::item::dto::Item {
-            additional: Some(Additional {
-                address: Some(Address {
-                    city: "Copenhagen".to_string(),
-                    country: "Denmark".to_string(),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let photo = FakePhoto::new(
+            DateTime::UNIX_EPOCH,
+            Location::new(Some("Copenhagen".to_string()), Some("Denmark".to_string())),
+        );
 
         let result = photo.try_format_as_localized_string(Locale::en_GB, "%x");
 
         assert_eq!(result, "01/01/70 Copenhagen, Denmark");
+    }
+
+    #[derive(Debug)]
+    struct FakePhoto {
+        date: DateTime<Utc>,
+        location: Location,
+    }
+
+    impl FakePhoto {
+        fn new(date: DateTime<Utc>, location: Location) -> Self {
+            Self { date, location }
+        }
+    }
+
+    impl Metadata for FakePhoto {
+        fn date(&self) -> DateTime<Utc> {
+            self.date
+        }
+
+        fn location(&self) -> Location {
+            self.location.clone()
+        }
     }
 }
