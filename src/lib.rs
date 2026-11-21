@@ -363,7 +363,7 @@ mod tests {
             .expect_post()
             .withf(|url, form, query, _| {
                 url == EXPECTED_API_URL
-                    && test_helpers::is_login_form(form, "FakeSharingId")
+                    && test_helpers::syno::is_login_form(form, "FakeSharingId")
                     && query.is_empty()
             })
             .returning(|_, _, _, _| {
@@ -454,16 +454,16 @@ mod tests {
         let mut client_stub = MockHttpClient::new();
         client_stub
             .expect_post()
-            .withf(|_, form, _, _| test_helpers::is_login_form(form, "FakeSharingId"))
-            .return_once(|_, _, _, _| Ok(test_helpers::new_success_response_with_json(Login {})));
+            .withf(|_, form, _, _| test_helpers::syno::is_login_form(form, "FakeSharingId"))
+            .return_once(|_, _, _, _| Ok(test_helpers::syno::new_success_response_with_json(Login {})));
         client_stub
             .expect_post()
-            .withf(|_, form, _, _| test_helpers::is_list_form(form))
+            .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
             .returning(|_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(List {
+                Ok(test_helpers::syno::new_success_response_with_json(List {
                     list: vec![
-                        test_helpers::new_photo_dto(1, "missing_photo1"),
-                        test_helpers::new_photo_dto(2, "photo2"),
+                        test_helpers::syno::new_photo_dto(1, "missing_photo1"),
+                        test_helpers::syno::new_photo_dto(2, "photo2"),
                     ],
                 }))
             });
@@ -471,7 +471,7 @@ mod tests {
         client_stub
             .expect_get()
             .withf(|_, form| {
-                test_helpers::is_get_photo_form(form, "FakeSharingId", "1", "missing_photo1", "xl")
+                test_helpers::syno::is_get_photo_form(form, "FakeSharingId", "1", "missing_photo1", "xl")
             })
             .returning(|_, _| {
                 let mut error_response = MockHttpResponse::new();
@@ -483,7 +483,7 @@ mod tests {
         client_stub
             .expect_get()
             .withf(|_, form| {
-                test_helpers::is_get_photo_form(form, "FakeSharingId", "2", "photo2", "xl")
+                test_helpers::syno::is_get_photo_form(form, "FakeSharingId", "2", "photo2", "xl")
             })
             .returning(|_, _| {
                 let mut get_photo_response = test_helpers::new_ok_response();
@@ -550,16 +550,16 @@ mod tests {
         let mut client_stub = MockHttpClient::new();
         client_stub
             .expect_post()
-            .withf(|_, form, _, _| test_helpers::is_login_form(form, "FakeSharingId"))
-            .return_once(|_, _, _, _| Ok(test_helpers::new_success_response_with_json(Login {})));
+            .withf(|_, form, _, _| test_helpers::syno::is_login_form(form, "FakeSharingId"))
+            .return_once(|_, _, _, _| Ok(test_helpers::syno::new_success_response_with_json(Login {})));
         client_stub
             .expect_post()
-            .withf(|_, form, _, _| test_helpers::is_list_form(form))
+            .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
             .returning(|_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(List {
+                Ok(test_helpers::syno::new_success_response_with_json(List {
                     list: vec![
-                        test_helpers::new_photo_dto(1, "bad_photo1"),
-                        test_helpers::new_photo_dto(2, "photo2"),
+                        test_helpers::syno::new_photo_dto(1, "bad_photo1"),
+                        test_helpers::syno::new_photo_dto(2, "photo2"),
                     ],
                 }))
             });
@@ -567,7 +567,7 @@ mod tests {
         client_stub
             .expect_get()
             .withf(|_, form| {
-                test_helpers::is_get_photo_form(form, "FakeSharingId", "1", "bad_photo1", "xl")
+                test_helpers::syno::is_get_photo_form(form, "FakeSharingId", "1", "bad_photo1", "xl")
             })
             .returning(|_, _| {
                 let mut error_response = MockHttpResponse::new();
@@ -580,7 +580,7 @@ mod tests {
         client_stub
             .expect_get()
             .withf(|_, form| {
-                test_helpers::is_get_photo_form(form, "FakeSharingId", "2", "photo2", "xl")
+                test_helpers::syno::is_get_photo_form(form, "FakeSharingId", "2", "photo2", "xl")
             })
             .returning(|_, _| {
                 let mut get_photo_response = test_helpers::new_ok_response();

@@ -285,6 +285,10 @@ mod dto {
 mod tests {
     use super::dto::*;
     use super::*;
+    use crate::{
+        http::{MockHttpResponse, StatusCode, Url},
+        test_helpers::{new_json_response, MockHttpClient},
+    };
 
     #[test]
     fn parse_share_link_is_ok_for_valid_link() {
@@ -307,6 +311,77 @@ mod tests {
             assert_eq!(api_url.as_str(), expected_api_url);
             assert_eq!(sharing_id.0, "fake-Sharing-Id");
         }
+    }
+
+    #[test]
+    fn login_password_param_is_sent_unquoted() {
+        const PASSWORD: &str = "P455w0rd";
+        const SHARE_LINK: &str = "http://test.immich.addr:2283/share/fake-Sharing-Id";
+        let mut http_client = MockHttpClient::new();
+        http_client
+            .expect_get()
+            .withf(|url, _| url == "http://test.immich.addr:2283/api/server/version")
+            .return_once(|_, _| {
+                Ok(new_json_response(GetServerVersionResponseDto {
+                    major: 2,
+                    minor: 7,
+                    patch: 5,
+                }))
+            });
+        http_client
+            .expect_post()
+            .withf(|url, form, query, _| {
+                url == "http://test.immich.addr:2283/api/shared-links/login"
+                    && form == [("password", PASSWORD)]
+                    && query.0 == [("key", "fake-Sharing-Id")]
+            })
+            .return_once(|_, _, _, _| {
+                Ok(new_json_response(SharedLinkResponseDto {
+                    album: AlbumResponseDto {
+                        id: "fake-album-id".to_string(),
+                    },
+                }))
+            });
+
+        let password = Some(PASSWORD.to_owned());
+        let client = ImmichApiClient::build(&http_client, &Url::parse(SHARE_LINK).unwrap())
+            .unwrap()
+            .with_password(&password);
+
+        assert!(client.login().is_ok());
+        http_client.checkpoint();
+    }
+
+    #[test]
+    fn metadata_location_returns_city_and_country() {
+        let photo = GetAssetInfoResponseDto {
+            local_date_time: "2025-01-01T00:00:00Z".parse().unwrap(),
+            exif_info: ExifResponseDto {
+                city: Some("Copenhagen".to_string()),
+                country: Some("Denmark".to_string()),
+            },
+        };
+
+        let result = photo.location();
+
+        assert_eq!(result.area, Some("Copenhagen".to_string()));
+        assert_eq!(result.country, Some("Denmark".to_string()));
+    }
+
+    #[test]
+    fn metadata_location_is_empty_when_exif_is_missing() {
+        let photo = GetAssetInfoResponseDto {
+            local_date_time: "2025-01-01T00:00:00Z".parse().unwrap(),
+            exif_info: ExifResponseDto {
+                city: None,
+                country: None,
+            },
+        };
+
+        let result = photo.location();
+
+        assert_eq!(result.area, None);
+        assert_eq!(result.country, None);
     }
 
     #[test]
@@ -353,11 +428,6 @@ mod tests {
 
     #[test]
     fn get_photo_metadata_v3_follows_all_pages() {
-        use crate::{
-            http::{MockHttpResponse, StatusCode, Url},
-            test_helpers::MockHttpClient,
-        };
-
         const SHARE_LINK: &str = "https://test.immich.addr/share/fake-Sharing-Id";
         const EXPECTED_API_URL: &str = "https://test.immich.addr/api/search/metadata";
         const ALBUM_ID: &str = "fake-album-id";
@@ -420,4 +490,5 @@ mod tests {
         );
         client_mock.checkpoint();
     }
+
 }

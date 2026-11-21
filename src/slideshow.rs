@@ -186,16 +186,16 @@ mod tests {
             .expect_post()
             .withf(|url, form, query, header| {
                 url == EXPECTED_API_URL
-                    && test_helpers::is_list_form(form)
+                    && test_helpers::syno::is_list_form(form)
                     && query.is_empty()
                     && *header == Some(("X-SYNO-SHARING", "FakeSharingId"))
             })
             .return_once(|_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(List {
+                Ok(test_helpers::syno::new_success_response_with_json(List {
                     list: vec![
-                        test_helpers::new_photo_dto(FIRST_PHOTO_ID, FIRST_PHOTO_CACHE_KEY),
-                        test_helpers::new_photo_dto(2, "photo2"),
-                        test_helpers::new_photo_dto(3, "photo3"),
+                        test_helpers::syno::new_photo_dto(FIRST_PHOTO_ID, FIRST_PHOTO_CACHE_KEY),
+                        test_helpers::syno::new_photo_dto(2, "photo2"),
+                        test_helpers::syno::new_photo_dto(3, "photo3"),
                     ],
                 }))
             });
@@ -203,7 +203,7 @@ mod tests {
             .expect_get()
             .withf(|url, query| {
                 url == EXPECTED_THUMBNAIL_API_URL
-                    && test_helpers::is_get_photo_form(
+                    && test_helpers::syno::is_get_photo_form(
                         query,
                         "FakeSharingId",
                         &FIRST_PHOTO_ID.to_string(),
@@ -240,8 +240,8 @@ mod tests {
         );
 
         let expected_remaining_display_sequence = [
-            test_helpers::new_photo_dto(3, "photo3"),
-            test_helpers::new_photo_dto(2, "photo2"),
+            test_helpers::syno::new_photo_dto(3, "photo3"),
+            test_helpers::syno::new_photo_dto(2, "photo2"),
         ];
         assert_eq!(
             slideshow.photo_display_sequence,
@@ -265,16 +265,16 @@ mod tests {
             .expect_post()
             .withf(|url, form, query, header| {
                 url == EXPECTED_API_URL
-                    && test_helpers::is_list_form(form)
+                    && test_helpers::syno::is_list_form(form)
                     && query.is_empty()
                     && *header == Some(("X-SYNO-SHARING", "FakeSharingId"))
             })
             .return_once(|_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(List {
+                Ok(test_helpers::syno::new_success_response_with_json(List {
                     list: vec![
-                        test_helpers::new_photo_dto(1, "photo1"),
-                        test_helpers::new_photo_dto(2, "photo2"),
-                        test_helpers::new_photo_dto(LAST_PHOTO_ID, LAST_PHOTO_CACHE_KEY),
+                        test_helpers::syno::new_photo_dto(1, "photo1"),
+                        test_helpers::syno::new_photo_dto(2, "photo2"),
+                        test_helpers::syno::new_photo_dto(LAST_PHOTO_ID, LAST_PHOTO_CACHE_KEY),
                     ],
                 }))
             });
@@ -282,7 +282,7 @@ mod tests {
             .expect_get()
             .withf(|url, query| {
                 url == EXPECTED_THUMBNAIL_API_URL
-                    && test_helpers::is_get_photo_form(
+                    && test_helpers::syno::is_get_photo_form(
                         query,
                         "FakeSharingId",
                         &LAST_PHOTO_ID.to_string(),
@@ -320,8 +320,8 @@ mod tests {
         );
 
         let expected_remaining_display_sequence = [
-            test_helpers::new_photo_dto(1, "photo1"),
-            test_helpers::new_photo_dto(2, "photo2"),
+            test_helpers::syno::new_photo_dto(1, "photo1"),
+            test_helpers::syno::new_photo_dto(2, "photo2"),
         ];
         assert_eq!(
             slideshow.photo_display_sequence,
@@ -341,20 +341,20 @@ mod tests {
         const RANDOM_PHOTO_CACHE_KEY: &str = "photo43";
         client_mock
             .expect_post()
-            .withf(|_, form, _, _| test_helpers::is_list_form(form))
+            .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
             .return_once(|_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(List {
+                Ok(test_helpers::syno::new_success_response_with_json(List {
                     list: vec![
-                        test_helpers::new_photo_dto(1, "photo1"),
-                        test_helpers::new_photo_dto(2, "photo2"),
-                        test_helpers::new_photo_dto(RANDOM_PHOTO_ID, RANDOM_PHOTO_CACHE_KEY),
+                        test_helpers::syno::new_photo_dto(1, "photo1"),
+                        test_helpers::syno::new_photo_dto(2, "photo2"),
+                        test_helpers::syno::new_photo_dto(RANDOM_PHOTO_ID, RANDOM_PHOTO_CACHE_KEY),
                     ],
                 }))
             });
         client_mock
             .expect_get()
             .withf(|_, query| {
-                test_helpers::is_get_photo_form(
+                test_helpers::syno::is_get_photo_form(
                     query,
                     "FakeSharingId",
                     &RANDOM_PHOTO_ID.to_string(),
@@ -396,16 +396,16 @@ mod tests {
             let mut client_mock = MockHttpClient::new();
             client_mock
                 .expect_post()
-                .withf(|_, form, _, _| test_helpers::is_list_form(form))
+                .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
                 .return_once(|_, _, _, _| {
-                    Ok(test_helpers::new_success_response_with_json(List {
-                        list: vec![test_helpers::new_photo_dto(43, "photo43")],
+                    Ok(test_helpers::syno::new_success_response_with_json(List {
+                        list: vec![test_helpers::syno::new_photo_dto(43, "photo43")],
                     }))
                 });
             client_mock
                 .expect_get()
                 .withf(move |_, query| {
-                    test_helpers::is_get_photo_form(
+                    test_helpers::syno::is_get_photo_form(
                         query,
                         "FakeSharingId",
                         "43",
@@ -450,7 +450,7 @@ mod tests {
             .expect_get()
             .withf(|url, query| {
                 url == "http://fake.dsm.addr/synofoto/api/v2/p/Thumbnail/get"
-                    && test_helpers::is_get_photo_form(
+                    && test_helpers::syno::is_get_photo_form(
                         query,
                         "FakeSharingId",
                         &NEXT_PHOTO_ID.to_string(),
@@ -473,8 +473,8 @@ mod tests {
             SHARE_LINK,
         );
         slideshow.photo_display_sequence = vec![
-            test_helpers::new_photo_dto(1, "photo1"),
-            test_helpers::new_photo_dto(NEXT_PHOTO_ID, NEXT_PHOTO_CACHE_KEY),
+            test_helpers::syno::new_photo_dto(1, "photo1"),
+            test_helpers::syno::new_photo_dto(NEXT_PHOTO_ID, NEXT_PHOTO_CACHE_KEY),
         ];
 
         /* Act */
@@ -484,7 +484,7 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(
             slideshow.photo_display_sequence,
-            vec![test_helpers::new_photo_dto(1, "photo1")]
+            vec![test_helpers::syno::new_photo_dto(1, "photo1")]
         );
     }
 
@@ -500,7 +500,7 @@ mod tests {
         client_mock
             .expect_get()
             .withf(|_, query| {
-                test_helpers::is_get_photo_form(
+                test_helpers::syno::is_get_photo_form(
                     query,
                     "FakeSharingId",
                     &MISSING_PHOTO_ID.to_string(),
@@ -520,7 +520,7 @@ mod tests {
         client_mock
             .expect_get()
             .withf(|_, query| {
-                test_helpers::is_get_photo_form(
+                test_helpers::syno::is_get_photo_form(
                     query,
                     "FakeSharingId",
                     &NEXT_PHOTO_ID.to_string(),
@@ -546,9 +546,9 @@ mod tests {
             SHARE_LINK,
         );
         slideshow.photo_display_sequence = vec![
-            test_helpers::new_photo_dto(NEXT_NEXT_PHOTO_ID, NEXT_NEXT_PHOTO_CACHE_KEY),
-            test_helpers::new_photo_dto(NEXT_PHOTO_ID, NEXT_PHOTO_CACHE_KEY),
-            test_helpers::new_photo_dto(MISSING_PHOTO_ID, MISSING_PHOTO_CACHE_KEY),
+            test_helpers::syno::new_photo_dto(NEXT_NEXT_PHOTO_ID, NEXT_NEXT_PHOTO_CACHE_KEY),
+            test_helpers::syno::new_photo_dto(NEXT_PHOTO_ID, NEXT_PHOTO_CACHE_KEY),
+            test_helpers::syno::new_photo_dto(MISSING_PHOTO_ID, MISSING_PHOTO_CACHE_KEY),
         ];
 
         /* Act */
@@ -558,7 +558,7 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(
             slideshow.photo_display_sequence,
-            vec![test_helpers::new_photo_dto(
+            vec![test_helpers::syno::new_photo_dto(
                 NEXT_NEXT_PHOTO_ID,
                 NEXT_NEXT_PHOTO_CACHE_KEY,
             )]
@@ -572,22 +572,22 @@ mod tests {
         let mut client_mock = MockHttpClient::new();
         client_mock
             .expect_post()
-            .withf(|_, form, _, _| test_helpers::is_list_form(form))
+            .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
             .return_once(|_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(List {
+                Ok(test_helpers::syno::new_success_response_with_json(List {
                     list: vec![
-                        test_helpers::new_photo_dto(0, "photo0"),
-                        test_helpers::new_photo_dto(1, "photo1"),
-                        test_helpers::new_photo_dto(2, "photo2"),
-                        test_helpers::new_photo_dto(3, "photo3"),
-                        test_helpers::new_photo_dto(4, "photo4"),
+                        test_helpers::syno::new_photo_dto(0, "photo0"),
+                        test_helpers::syno::new_photo_dto(1, "photo1"),
+                        test_helpers::syno::new_photo_dto(2, "photo2"),
+                        test_helpers::syno::new_photo_dto(3, "photo3"),
+                        test_helpers::syno::new_photo_dto(4, "photo4"),
                     ],
                 }))
             });
         client_mock
             .expect_get()
             .withf(|_, query| {
-                test_helpers::is_get_photo_form(query, "FakeSharingId", "1", "photo1", "xl")
+                test_helpers::syno::is_get_photo_form(query, "FakeSharingId", "1", "photo1", "xl")
             })
             .return_once(|_, _| {
                 let mut get_photo_response = test_helpers::new_ok_response();
@@ -614,10 +614,10 @@ mod tests {
         assert_eq!(
             slideshow.photo_display_sequence,
             vec![
-                test_helpers::new_photo_dto(3, "photo3"),
-                test_helpers::new_photo_dto(4, "photo4"),
-                test_helpers::new_photo_dto(2, "photo2"),
-                test_helpers::new_photo_dto(0, "photo0"),
+                test_helpers::syno::new_photo_dto(3, "photo3"),
+                test_helpers::syno::new_photo_dto(4, "photo4"),
+                test_helpers::syno::new_photo_dto(2, "photo2"),
+                test_helpers::syno::new_photo_dto(0, "photo0"),
                 // photo1 popped
             ]
         );
@@ -637,19 +637,19 @@ mod tests {
         const SECOND_PHOTO_CACHE_KEY: &str = "photo1";
         client_mock
             .expect_post()
-            .withf(|_, form, _, _| test_helpers::is_list_form(form))
+            .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
             .return_once(|_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(List {
+                Ok(test_helpers::syno::new_success_response_with_json(List {
                     list: vec![
-                        test_helpers::new_photo_dto(FIRST_PHOTO_ID, FIRST_PHOTO_CACHE_KEY),
-                        test_helpers::new_photo_dto(SECOND_PHOTO_ID, SECOND_PHOTO_CACHE_KEY),
+                        test_helpers::syno::new_photo_dto(FIRST_PHOTO_ID, FIRST_PHOTO_CACHE_KEY),
+                        test_helpers::syno::new_photo_dto(SECOND_PHOTO_ID, SECOND_PHOTO_CACHE_KEY),
                     ],
                 }))
             });
         client_mock
             .expect_get()
             .withf(|_, query| {
-                test_helpers::is_get_photo_form(
+                test_helpers::syno::is_get_photo_form(
                     query,
                     "FakeSharingId",
                     &FIRST_PHOTO_ID.to_string(),
@@ -680,7 +680,7 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(
             slideshow.photo_display_sequence,
-            vec![test_helpers::new_photo_dto(
+            vec![test_helpers::syno::new_photo_dto(
                 SECOND_PHOTO_ID,
                 SECOND_PHOTO_CACHE_KEY,
             )]
@@ -699,6 +699,6 @@ mod tests {
     }
 
     fn logged_in_cookie_store(url: &str) -> impl CookieStore {
-        test_helpers::new_cookie_store(Some(url))
+        test_helpers::syno::new_cookie_store(Some(url))
     }
 }

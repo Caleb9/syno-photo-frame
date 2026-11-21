@@ -274,7 +274,7 @@ mod tests {
             .expect_post()
             .withf(|_, form, _, _| form.contains(&("password", &format!("\"{PASSWORD}\""))))
             .return_once(move |_, _, _, _| {
-                Ok(test_helpers::new_success_response_with_json(Login {}))
+                Ok(test_helpers::syno::new_success_response_with_json(Login {}))
             });
         let password = Some(PASSWORD.to_owned());
         let cookie_store = Jar::default();
