@@ -455,7 +455,9 @@ mod tests {
         client_stub
             .expect_post()
             .withf(|_, form, _, _| test_helpers::syno::is_login_form(form, "FakeSharingId"))
-            .return_once(|_, _, _, _| Ok(test_helpers::syno::new_success_response_with_json(Login {})));
+            .return_once(|_, _, _, _| {
+                Ok(test_helpers::syno::new_success_response_with_json(Login {}))
+            });
         client_stub
             .expect_post()
             .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
@@ -471,7 +473,13 @@ mod tests {
         client_stub
             .expect_get()
             .withf(|_, form| {
-                test_helpers::syno::is_get_photo_form(form, "FakeSharingId", "1", "missing_photo1", "xl")
+                test_helpers::syno::is_get_photo_form(
+                    form,
+                    "FakeSharingId",
+                    "1",
+                    "missing_photo1",
+                    "xl",
+                )
             })
             .returning(|_, _| {
                 let mut error_response = MockHttpResponse::new();
@@ -551,7 +559,9 @@ mod tests {
         client_stub
             .expect_post()
             .withf(|_, form, _, _| test_helpers::syno::is_login_form(form, "FakeSharingId"))
-            .return_once(|_, _, _, _| Ok(test_helpers::syno::new_success_response_with_json(Login {})));
+            .return_once(|_, _, _, _| {
+                Ok(test_helpers::syno::new_success_response_with_json(Login {}))
+            });
         client_stub
             .expect_post()
             .withf(|_, form, _, _| test_helpers::syno::is_list_form(form))
@@ -567,7 +577,13 @@ mod tests {
         client_stub
             .expect_get()
             .withf(|_, form| {
-                test_helpers::syno::is_get_photo_form(form, "FakeSharingId", "1", "bad_photo1", "xl")
+                test_helpers::syno::is_get_photo_form(
+                    form,
+                    "FakeSharingId",
+                    "1",
+                    "bad_photo1",
+                    "xl",
+                )
             })
             .returning(|_, _| {
                 let mut error_response = MockHttpResponse::new();

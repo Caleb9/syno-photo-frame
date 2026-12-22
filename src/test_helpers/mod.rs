@@ -177,9 +177,7 @@ pub fn new_ok_response() -> MockHttpResponse {
 
 /// A successful JSON response, backend-agnostic: the body deserializes as any
 /// `T`, so it works with any back-end's DTO.
-pub fn new_json_response<T: DeserializeOwned + Send + Sync + 'static>(
-    data: T,
-) -> MockHttpResponse {
+pub fn new_json_response<T: DeserializeOwned + Send + Sync + 'static>(data: T) -> MockHttpResponse {
     let mut response = new_ok_response();
     response.expect_json::<T>().return_once(move || Ok(data));
     response

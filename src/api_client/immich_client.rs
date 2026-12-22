@@ -208,7 +208,9 @@ impl GetServerVersionResponseDto {
     };
 
     fn is_supported(&self) -> bool {
-        self.major == 2 || (self.major == 3 && self != &Self::V300 && self != &Self::V301)
+        self.major == 2
+            || (self.major == 3 && self != &Self::V300 && self != &Self::V301)
+            || self.major > 3
     }
 }
 
@@ -288,7 +290,7 @@ mod tests {
     use crate::{
         cli::SourceSize,
         http::{Bytes, MockHttpResponse, StatusCode, Url},
-        test_helpers::{new_json_response, new_ok_response, MockHttpClient},
+        test_helpers::{MockHttpClient, new_json_response, new_ok_response},
     };
 
     #[test]
@@ -412,7 +414,10 @@ mod tests {
         ImmichApiClient::<MockHttpClient>::sort_assets(&mut assets, SortBy::FileName);
 
         assert_eq!(
-            assets.iter().map(|a| a.original_file_name.as_str()).collect::<Vec<_>>(),
+            assets
+                .iter()
+                .map(|a| a.original_file_name.as_str())
+                .collect::<Vec<_>>(),
             vec!["a.jpg", "b.jpg", "c.jpg"]
         );
     }
@@ -440,6 +445,14 @@ mod tests {
                 major: 3,
                 minor: 0,
                 patch: 3
+            }
+            .is_supported()
+        );
+        assert!(
+            GetServerVersionResponseDto {
+                major: 4,
+                minor: 0,
+                patch: 0
             }
             .is_supported()
         );
@@ -495,7 +508,12 @@ mod tests {
                     && json["page"] == 2
             })
             .times(1)
-            .return_once(|_, _, _| Ok(page_response(vec![asset("c", "2025-01-01T00:00:00Z", "c-thumb")], None)));
+            .return_once(|_, _, _| {
+                Ok(page_response(
+                    vec![asset("c", "2025-01-01T00:00:00Z", "c-thumb")],
+                    None,
+                ))
+            });
 
         let client = ImmichApiClient::build(&client_mock, &Url::parse(SHARE_LINK).unwrap())
             .unwrap()
@@ -536,7 +554,10 @@ mod tests {
 
         let assets = client.get_photo_metadata_v2(ALBUM_ID).unwrap();
 
-        assert_eq!(assets.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
+        assert_eq!(
+            assets.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
         http_client.checkpoint();
     }
 
@@ -564,14 +585,21 @@ mod tests {
         let client = ImmichApiClient::build(&http_client, &Url::parse(SHARE_LINK).unwrap())
             .unwrap()
             .with_password(&None);
-        let photo = asset(PHOTO_ID, "2025-01-01T00:00:00Z", &format!("{PHOTO_ID}-thumb"));
+        let photo = asset(
+            PHOTO_ID,
+            "2025-01-01T00:00:00Z",
+            &format!("{PHOTO_ID}-thumb"),
+        );
 
         let (date, location) = {
             let metadata = client.get_exif(&photo).unwrap();
             (metadata.date(), metadata.location())
         };
 
-        assert_eq!(date, "2025-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap());
+        assert_eq!(
+            date,
+            "2025-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
+        );
         assert_eq!(location.area, Some("Copenhagen".to_string()));
         http_client.checkpoint();
     }
@@ -587,7 +615,11 @@ mod tests {
             .withf(|url, query| {
                 url == "http://test.immich.addr:2283/api/assets/fake-asset-id/thumbnail"
                     && *query
-                        == [("key", "fake-Sharing-Id"), ("size", "preview"), ("c", THUMBHASH)]
+                        == [
+                            ("key", "fake-Sharing-Id"),
+                            ("size", "preview"),
+                            ("c", THUMBHASH),
+                        ]
             })
             .return_once(|_, _| {
                 let mut response = new_ok_response();
