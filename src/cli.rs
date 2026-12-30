@@ -107,6 +107,10 @@ pub struct Cli {
     #[arg(long, value_enum, default_value_t = SourceSize::L)]
     pub source_size: SourceSize,
 
+    /// Play silent Synology MP4/MOV previews during the slide interval (requires FFmpeg 7+).
+    #[arg(long)]
+    pub play_videos: bool,
+
     /// Disable checking for updates during startup
     #[arg(long, default_value_t = false)]
     pub disable_update_check: bool,

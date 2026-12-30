@@ -61,7 +61,15 @@ impl<A: ApiClient, R: Random> Slideshow<A, R> {
         self
     }
 
-    pub fn get_next_photo(&mut self) -> Result<BytesPhoto> {
+    #[cfg(test)]
+    fn get_next_photo(&mut self) -> Result<BytesPhoto> {
+        self.get_next_slide(false).map(|(photo, _)| photo)
+    }
+
+    pub fn get_next_slide(
+        &mut self,
+        play_videos: bool,
+    ) -> Result<(BytesPhoto, Option<std::fs::File>)> {
         const LOOP_SLEEP_DURATION: Duration = Duration::from_secs(1);
         /* Loop here prevents display of error screen when the photo has simply been removed from
          * the album since we fetched its metadata. */
@@ -83,10 +91,20 @@ impl<A: ApiClient, R: Random> Slideshow<A, R> {
                     continue;
                 }
                 _ => {
-                    break Ok(BytesPhoto {
+                    let preview = BytesPhoto {
                         bytes: photo_bytes_result?,
                         info: self.get_photo_info_from_exif(&photo),
-                    });
+                    };
+                    let video = if play_videos {
+                        self.api_client.get_video(&photo).unwrap_or_else(|_| {
+                            // Request errors can include the private share URL.
+                            log::warn!("Video download failed, showing the thumbnail");
+                            None
+                        })
+                    } else {
+                        None
+                    };
+                    break Ok((preview, video));
                 }
             }
         }
@@ -171,6 +189,40 @@ mod tests {
         test_helpers::rand::FakeRandom,
         test_helpers::{self, MockHttpClient},
     };
+
+    #[test]
+    fn a_video_keeps_its_thumbnail_when_disabled_or_download_fails() {
+        for enabled in [false, true] {
+            let mut http = MockHttpClient::new();
+            http.expect_get()
+                .withf(|url, _| url.ends_with("/Thumbnail/get"))
+                .once()
+                .return_once(|_, _| {
+                    let mut response = test_helpers::new_ok_response();
+                    response
+                        .expect_bytes()
+                        .return_once(|| Ok(Bytes::from_static(b"preview")));
+                    Ok(response)
+                });
+            http.expect_get()
+                .withf(|url, _| url.ends_with("/entry.cgi"))
+                .times(usize::from(enabled))
+                .returning(|_, _| bail!("downloads disabled"));
+            let jar = Jar::default();
+            let mut slideshow = new_syno_slideshow(
+                &http,
+                FakeRandom::default(),
+                &jar,
+                "https://example.org/mo/sharing/AlbumCode",
+            );
+            let mut item = test_helpers::syno::new_photo_dto(42, "test");
+            item.r#type = "video".into();
+            slideshow.photo_display_sequence.push(item);
+            let (preview, video) = slideshow.get_next_slide(enabled).unwrap();
+            assert_eq!(&preview.bytes[..], b"preview");
+            assert!(video.is_none());
+        }
+    }
 
     #[test]
     fn when_default_order_then_get_next_photo_fetches_first_photo() {

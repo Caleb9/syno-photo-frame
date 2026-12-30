@@ -24,6 +24,10 @@ pub trait ApiClient {
 
     fn get_exif(&self, photo: &Self::Photo) -> Result<impl Metadata>;
 
+    fn get_video(&self, _photo: &Self::Photo) -> Result<Option<std::fs::File>> {
+        Ok(None)
+    }
+
     fn get_photo_bytes(&self, photo: &Self::Photo, source_size: SourceSize) -> Result<Bytes>;
 }
 
