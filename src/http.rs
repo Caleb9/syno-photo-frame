@@ -49,6 +49,13 @@ pub trait HttpResponse {
     fn bytes(self) -> Result<Bytes>;
 
     fn text(self) -> Result<String>;
+
+    fn video_file(self) -> Result<std::fs::File>
+    where
+        Self: Sized,
+    {
+        bail!("This HTTP client does not support video downloads")
+    }
 }
 
 impl HttpClient for ReqwestClient {
@@ -96,6 +103,10 @@ impl HttpResponse for ReqwestResponse {
 
     fn bytes(self) -> Result<Bytes> {
         Ok(ReqwestResponse::bytes(self)?)
+    }
+
+    fn video_file(self) -> Result<std::fs::File> {
+        crate::video::buffer(self)
     }
 
     fn text(self) -> Result<String> {

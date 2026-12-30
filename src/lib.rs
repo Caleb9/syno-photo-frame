@@ -50,6 +50,7 @@ mod rand;
 mod slideshow;
 mod transition;
 mod update;
+mod video;
 
 #[cfg(test)]
 mod test_helpers;
@@ -224,6 +225,18 @@ where
 
                 sdl.swap_textures();
                 current_image = next_photo.image;
+                if let Some(file) = next_photo.video {
+                    match video::play(file, sdl, cli.rotation, cli.photo_change_interval) {
+                        Ok(frame) => current_image = frame,
+                        Err(err) if err.is::<QuitEvent>() => break Err(err),
+                        Err(err) => {
+                            log::warn!("Showing video thumbnail: {err}");
+                            sdl.update_texture(current_image.as_bytes(), TextureIndex::Current)?;
+                            sdl.copy_texture_to_canvas(TextureIndex::Current)?;
+                            sdl.present_canvas();
+                        }
+                    }
+                }
             } else {
                 /* next photo is still being fetched and processed, we have to wait for it */
                 thread_sleep(LOOP_SLEEP_DURATION);
@@ -264,18 +277,22 @@ where
     .with_source_size(cli.source_size);
     Ok(thread_scope.spawn(move || {
         loop {
-            let photo_result = slideshow.get_next_photo().and_then(|photo| {
-                load_image_from_memory(&photo.bytes).map(|image| {
-                    DynamicImagePhoto::new(
-                        image.fit_to_screen_and_add_background(
-                            screen_size,
-                            cli.rotation,
-                            cli.background,
-                        ),
-                        photo.info,
-                    )
-                })
-            });
+            let photo_result =
+                slideshow
+                    .get_next_slide(cli.play_videos)
+                    .and_then(|(photo, video)| {
+                        load_image_from_memory(&photo.bytes).map(|image| {
+                            DynamicImagePhoto::new(
+                                image.fit_to_screen_and_add_background(
+                                    screen_size,
+                                    cli.rotation,
+                                    cli.background,
+                                ),
+                                photo.info,
+                                video,
+                            )
+                        })
+                    });
             /* Blocks until photo is received by the main thread */
             let send_result = photo_sender.send(photo_result);
             if send_result.is_err() {
@@ -303,17 +320,19 @@ fn load_image_from_memory(bytes: &[u8]) -> Result<DynamicImage> {
 struct DynamicImagePhoto {
     image: DynamicImage,
     info: String,
+    video: Option<std::fs::File>,
 }
 
 impl DynamicImagePhoto {
-    fn new(image: DynamicImage, info: String) -> Self {
-        Self { image, info }
+    fn new(image: DynamicImage, info: String, video: Option<std::fs::File>) -> Self {
+        Self { image, info, video }
     }
 
     fn error(screen_size: (u32, u32), rotation: cli::Rotation) -> Result<Self> {
         Ok(Self {
             image: asset::error_screen(screen_size, rotation)?,
             info: "".to_string(),
+            video: None,
         })
     }
 }

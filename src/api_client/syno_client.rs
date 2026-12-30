@@ -100,6 +100,23 @@ impl<H: HttpClient, C: CookieStore> ApiClient for SynoApiClient<'_, H, C> {
         Ok(photo)
     }
 
+    fn get_video(&self, photo: &Self::Photo) -> Result<Option<std::fs::File>> {
+        if photo.r#type != "video" || u64::from(photo.filesize) > crate::video::MAX_BYTES {
+            return Ok(None);
+        }
+        let ids = format!("[{}]", photo.id);
+        let params = [
+            ("api", "SYNO.Foto.Download"),
+            ("method", "download"),
+            ("version", "2"),
+            ("item_id", ids.as_str()),
+            ("passphrase", &self.sharing_id),
+            ("_sharing_id", &self.sharing_id),
+        ];
+        let response = self.http_client.get(self.api_url.as_str(), &params)?;
+        read_response(response, HttpResponse::video_file).map(Some)
+    }
+
     fn get_photo_bytes(&self, photo: &Self::Photo, source_size: SourceSize) -> Result<Bytes> {
         let size = match source_size {
             SourceSize::S => "sm",
@@ -232,6 +249,44 @@ mod tests {
     use crate::test_helpers::{self, MockHttpClient};
 
     use super::*;
+
+    #[test]
+    fn shared_video_uses_item_id_and_album_code() {
+        let mut http = MockHttpClient::new();
+        http.expect_get()
+            .times(1)
+            .withf(|url, query| {
+                url == "https://example.org/mo/sharing/webapi/entry.cgi"
+                    && query.contains(&("api", "SYNO.Foto.Download"))
+                    && query.contains(&("version", "2"))
+                    && query.contains(&("method", "download"))
+                    && query.contains(&("item_id", "[42]"))
+                    && query.contains(&("passphrase", "AlbumCode"))
+                    && query.contains(&("_sharing_id", "AlbumCode"))
+            })
+            .return_once(|_, _| {
+                let mut response = test_helpers::new_ok_response();
+                response
+                    .expect_video_file()
+                    .return_once(|| Ok(tempfile::tempfile()?));
+                Ok(response)
+            });
+        let jar = Jar::default();
+        let client = SynoApiClient::build(
+            &http,
+            &jar,
+            &Url::parse("https://example.org/mo/sharing/AlbumCode").unwrap(),
+        )
+        .unwrap();
+        let mut item = test_helpers::syno::new_photo_dto(42, "test");
+        item.r#type = "photo".into();
+        assert!(client.get_video(&item).unwrap().is_none());
+        item.r#type = "video".into();
+        item.filesize = 40 * 1024 * 1024;
+        assert!(client.get_video(&item).unwrap().is_none());
+        item.filesize = 1024;
+        assert!(client.get_video(&item).unwrap().is_some());
+    }
 
     #[test]
     fn parse_share_link_is_ok_for_valid_link() {

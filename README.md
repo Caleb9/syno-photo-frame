@@ -84,8 +84,27 @@ Assuming the Synology Photos package is installed on DSM:
 * Accessing Synology Photos via a **Quick Connect** link is not
   currently supported.
 * Upper limit on number of photos in an album is set to 5000.
-* [Video playback is not
-  supported](https://github.com/Caleb9/syno-photo-frame/issues/15)
+* Videos appear as thumbnails by default.
+
+#### Silent video previews (experimental)
+
+On Linux with FFmpeg 7 or newer on your PATH, add `--play-videos` to the
+usual Synology command. The album must allow original downloads. For example,
+
+```sh
+syno-photo-frame 'https://nas.example.org/mo/sharing/AlbumCode' --play-videos --interval 15
+```
+
+The frame fetches the thumbnail first and buffers a short MP4 or MOV in an
+anonymous temporary file. A clip can use up to 32 MiB. With prefetching,
+allow space for three clips in the temporary directory. The HTTP timeout
+also applies to video downloads. Larger files, unavailable downloads and
+clips that FFmpeg cannot open keep their thumbnail.
+
+Playback uses the same SDL window, at 15 fps without sound. The slide
+interval limits playback. Shorter clips hold their last frame. The photo
+info box, background effect and update badge are not drawn over moving
+frames. Video decoding can be demanding on older Raspberry Pis.
 
 ### Alternative: Immich
 
